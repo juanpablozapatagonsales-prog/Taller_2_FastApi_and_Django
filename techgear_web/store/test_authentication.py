@@ -261,7 +261,7 @@ class ApiClientAuthenticationTests(TestCase):
             pedir.call_args.kwargs["headers"],
             {"Authorization": "Bearer jwt-de-prueba"},
         )
-        self.assertEqual(pedir.call_args.kwargs["timeout"], 5)
+        self.assertEqual(pedir.call_args.kwargs["timeout"], 45)
 
     @patch("techgear_web.store.services.requests.request")
     def test_service_treats_api_401_as_expired_session(self, pedir):
@@ -310,4 +310,16 @@ class ApiClientAuthenticationTests(TestCase):
         )
 
         with self.assertRaises(FastAPIUnavailable):
+            call_fastapi("GET", "/productos/")
+
+    @patch("techgear_web.store.api_client.httpx.Client")
+    def test_api_client_reports_timeout_clearly(self, client_type):
+        client_type.return_value.__enter__.return_value.request.side_effect = (
+            httpx.ReadTimeout("upstream timed out")
+        )
+
+        with self.assertRaisesMessage(
+            FastAPIUnavailable,
+            "FastAPI tardó demasiado en responder.",
+        ):
             call_fastapi("GET", "/productos/")

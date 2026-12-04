@@ -2,19 +2,7 @@
   "services": {
     "django": {
       "root": "./",
-      "entrypoint": "techgear_web/wsgi.py",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "api",
-          "format": "url",
-          "env": "API_URL"
-        }
-      ]
-    },
-    "api": {
-      "root": "techgear_api/",
-      "entrypoint": "src.main:app"
+      "entrypoint": "techgear_web/wsgi.py"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": { "service": "django" } }]

@@ -8,6 +8,12 @@
   <h1 class="display-6 fw-bold mb-0">Productos</h1>
   <div class="d-flex flex-column flex-sm-row gap-2">
     <a class="btn btn-primary btn-lg" href="{% url 'new-product' %}">Crear producto</a>
+    <form method="post" action="{% url 'load-gamer-products' %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-primary btn-lg" type="submit">
+        Agregar computadores y laptops gamer de ejemplo
+      </button>
+    </form>
   </div>
 </div>
 

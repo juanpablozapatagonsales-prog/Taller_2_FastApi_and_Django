@@ -27,6 +27,53 @@ from .services import (
     registrar_usuario,
 )
 
+GAMER_PRODUCTS = (
+    {
+        "nombre": "Computador Gamer Ryzen 5 - RTX 4060",
+        "descripcion": (
+            "Computador de escritorio de ejemplo con Ryzen 5, tarjeta RTX 4060, "
+            "16 GB de RAM y SSD de 1 TB."
+        ),
+        "precio": 4399900,
+        "unidades": 5,
+        "activo": True,
+        "imagen": "",
+    },
+    {
+        "nombre": "Computador Gamer Ryzen 7 - RTX 4070 SUPER",
+        "descripcion": (
+            "Computador de escritorio de ejemplo con Ryzen 7, RTX 4070 SUPER, "
+            "32 GB de RAM y SSD de 1 TB."
+        ),
+        "precio": 6999900,
+        "unidades": 3,
+        "activo": True,
+        "imagen": "",
+    },
+    {
+        "nombre": "Laptop Gamer 15.6 pulgadas Ryzen 7 - RTX 4060",
+        "descripcion": (
+            "Laptop gamer de ejemplo con pantalla de 15.6 pulgadas, Ryzen 7, "
+            "RTX 4060, 16 GB de RAM y SSD de 1 TB."
+        ),
+        "precio": 5299900,
+        "unidades": 4,
+        "activo": True,
+        "imagen": "",
+    },
+    {
+        "nombre": "Laptop Gamer 15.6 pulgadas Core i7 - RTX 4050",
+        "descripcion": (
+            "Laptop gamer de ejemplo con pantalla de 15.6 pulgadas, Core i7, "
+            "RTX 4050, 16 GB de RAM y SSD de 512 GB."
+        ),
+        "precio": 4299900,
+        "unidades": 6,
+        "activo": True,
+        "imagen": "",
+    },
+)
+
 
 def _token(request):
     return request.session.get("access_token")
@@ -254,6 +301,62 @@ def admin_dashboard(request):
         messages.error(request, str(error))
         productos = []
     return render(request, "store/dashboard.html", {"productos": productos})
+
+
+@admin_requerido
+@require_POST
+def load_gamer_products(request):
+    token = _token(request)
+    try:
+        productos_existentes = listar_productos(access_token=token)
+    except ErrorAPI as error:
+        messages.error(request, str(error))
+        return redirect("admin-dashboard")
+
+    nombres_existentes = {
+        producto["nombre"].strip().casefold()
+        for producto in productos_existentes
+        if isinstance(producto, dict) and isinstance(producto.get("nombre"), str)
+    }
+    agregados = 0
+    omitidos = 0
+
+    for producto in GAMER_PRODUCTS:
+        nombre = producto["nombre"]
+        if nombre.casefold() in nombres_existentes:
+            omitidos += 1
+            continue
+
+        try:
+            crear_producto(producto, access_token=token)
+        except ErrorAPI as error:
+            if agregados:
+                messages.success(
+                    request,
+                    f"Se agregaron {agregados} productos gamer de ejemplo.",
+                )
+                messages.error(
+                    request,
+                    f"No se pudo crear «{nombre}»: {error}",
+                )
+            else:
+                messages.error(request, str(error))
+            return redirect("admin-dashboard")
+
+        nombres_existentes.add(nombre.casefold())
+        agregados += 1
+
+    if agregados:
+        messages.success(
+            request,
+            f"Se agregaron {agregados} productos gamer de ejemplo.",
+        )
+    if omitidos:
+        messages.info(
+            request,
+            f"Se omitieron {omitidos} productos que ya estaban en el catálogo.",
+        )
+    return redirect("admin-dashboard")
 
 
 @admin_requerido

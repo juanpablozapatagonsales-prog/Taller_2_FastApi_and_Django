@@ -48,7 +48,7 @@ class ProductServiceTests(TestCase):
             pedir.call_args.args,
             ("GET", "http://127.0.0.1:8001/productos/"),
         )
-        self.assertEqual(pedir.call_args.kwargs["timeout"], 5)
+        self.assertEqual(pedir.call_args.kwargs["timeout"], 45)
         self.assertEqual(pedir.call_args.kwargs["headers"], {})
 
     @patch("techgear_web.store.services.requests.request")
@@ -77,6 +77,16 @@ class ProductServiceTests(TestCase):
         pedir.side_effect = requests.ConnectionError
 
         with self.assertRaisesMessage(ErrorAPI, "No se pudo conectar con FastAPI."):
+            listar_productos()
+
+    @patch("techgear_web.store.services.requests.request")
+    def test_api_timeout_is_understandable(self, pedir):
+        pedir.side_effect = requests.Timeout
+
+        with self.assertRaisesMessage(
+            ErrorAPI,
+            "FastAPI tardó demasiado en responder.",
+        ):
             listar_productos()
 
     @patch("techgear_web.store.services.requests.request")
@@ -118,6 +128,17 @@ class StorePageTests(TestCase):
         self.assertContains(response, "Teclado")
         self.assertContains(response, 'src="/static/store/images/techgear-mark.svg"')
         self.assertNotContains(response, "jwt-de")
+        listar.assert_called_once_with()
+
+    @patch(
+        "techgear_web.store.views.listar_productos",
+        side_effect=ErrorAPI("FastAPI tardó demasiado en responder."),
+    )
+    def test_homepage_shows_api_timeout_without_server_error(self, listar):
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "FastAPI tardó demasiado en responder.")
         listar.assert_called_once_with()
 
     @patch("techgear_web.store.views.listar_productos", return_value=[])
@@ -186,7 +207,131 @@ class ProductDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Crear producto")
         self.assertContains(response, "Studio One")
+        self.assertContains(response, "Agregar computadores y laptops gamer de ejemplo")
         listar.assert_called_once_with(access_token="admin-jwt")
+
+    @patch("techgear_web.store.views.crear_producto")
+    @patch("techgear_web.store.views.listar_productos", return_value=[])
+    def test_gamer_loader_creates_examples_with_admin_jwt(self, listar, crear):
+        response = self.client.get("/dashboard/productos/cargar-gamer/")
+
+        self.assertEqual(response.status_code, 405)
+
+        response = self.client.post(
+            "/dashboard/productos/cargar-gamer/",
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Se agregaron 4 productos gamer de ejemplo.")
+        listar.assert_any_call(access_token="admin-jwt")
+        self.assertEqual(crear.call_count, 4)
+        self.assertTrue(
+            all(
+                call.kwargs["access_token"] == "admin-jwt"
+                for call in crear.call_args_list
+            )
+        )
+        self.assertEqual(
+            sum(
+                "Computador Gamer" in call.args[0]["nombre"]
+                for call in crear.call_args_list
+            ),
+            2,
+        )
+        self.assertEqual(
+            sum(
+                "Laptop Gamer" in call.args[0]["nombre"]
+                for call in crear.call_args_list
+            ),
+            2,
+        )
+
+    @patch("techgear_web.store.views.crear_producto")
+    @patch(
+        "techgear_web.store.views.listar_productos",
+        return_value=[
+            {
+                "id": "0123456789abcdef01234567",
+                "nombre": "Computador Gamer Ryzen 5 - RTX 4060",
+                "descripcion": "",
+                "precio": 1,
+                "unidades": 1,
+                "activo": True,
+            },
+            {
+                "id": "0123456789abcdef01234568",
+                "nombre": "Computador Gamer Ryzen 7 - RTX 4070 SUPER",
+                "descripcion": "",
+                "precio": 1,
+                "unidades": 1,
+                "activo": True,
+            },
+            {
+                "id": "0123456789abcdef01234569",
+                "nombre": "Laptop Gamer 15.6 pulgadas Ryzen 7 - RTX 4060",
+                "descripcion": "",
+                "precio": 1,
+                "unidades": 1,
+                "activo": True,
+            },
+            {
+                "id": "0123456789abcdef01234570",
+                "nombre": "Laptop Gamer 15.6 pulgadas Core i7 - RTX 4050",
+                "descripcion": "",
+                "precio": 1,
+                "unidades": 1,
+                "activo": True,
+            },
+        ],
+    )
+    def test_gamer_loader_skips_existing_names(self, listar, crear):
+        response = self.client.post(
+            "/dashboard/productos/cargar-gamer/",
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "Se omitieron 4 productos que ya estaban en el catálogo.",
+        )
+        listar.assert_any_call(access_token="admin-jwt")
+        crear.assert_not_called()
+
+    @patch("techgear_web.store.views.crear_producto")
+    @patch("techgear_web.store.views.listar_productos", return_value=[])
+    def test_gamer_loader_reports_partial_api_failure(self, listar, crear):
+        crear.side_effect = [
+            self.product,
+            ErrorAPI("FastAPI tardó demasiado en responder."),
+        ]
+
+        response = self.client.post(
+            "/dashboard/productos/cargar-gamer/",
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Se agregaron 1 productos gamer de ejemplo.")
+        self.assertContains(
+            response,
+            "No se pudo crear «Computador Gamer Ryzen 7 - RTX 4070 SUPER»",
+        )
+        self.assertContains(response, "FastAPI tardó demasiado en responder.")
+        listar.assert_any_call(access_token="admin-jwt")
+
+    @patch("techgear_web.store.views.crear_producto")
+    @patch("techgear_web.store.views.listar_productos")
+    def test_gamer_loader_requires_an_admin_session(self, listar, crear):
+        response = Client().post(
+            "/dashboard/productos/cargar-gamer/",
+            follow=True,
+        )
+
+        self.assertRedirects(response, "/ingresar/")
+        listar.assert_not_called()
+        crear.assert_not_called()
 
     @patch("techgear_web.store.views.crear_producto")
     def test_product_create_sends_validated_fields_and_jwt(self, crear):

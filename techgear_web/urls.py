@@ -29,6 +29,7 @@ from techgear_web.store.views import (
     delete_product,
     edit_product,
     home_view,
+    load_gamer_products,
     logout_view,
     new_product,
     products_view,
@@ -64,6 +65,11 @@ urlpatterns = [
         name="purchase-product",
     ),
     path("dashboard/", admin_dashboard, name="admin-dashboard"),
+    path(
+        "dashboard/productos/cargar-gamer/",
+        load_gamer_products,
+        name="load-gamer-products",
+    ),
     path(
         "dashboard/productos/<str:producto_id>/eliminar/",
         delete_product,

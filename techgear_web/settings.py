@@ -23,11 +23,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get(
-    "DEBUG",
-    "False" if os.environ.get("VERCEL") == "1" else "True",
-).lower() in {"1", "true", "yes"}
+IS_VERCEL = os.environ.get("VERCEL") == "1"
+DEBUG = False if IS_VERCEL else os.environ.get("DEBUG", "True").lower() in {
+    "1",
+    "true",
+    "yes",
+}
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
 if not SECRET_KEY:
@@ -38,15 +39,20 @@ if not SECRET_KEY:
     SECRET_KEY = get_random_secret_key()
 
 ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    '.vercel.app', #deploy Django on Vercel
-    '.onrender.com' #deploy en FastAPI en render
+    "localhost",
+    "127.0.0.1",
+    ".vercel.app",
 ]
-FASTAPI_TIMEOUT = 15
-API_URL = os.environ.get("API_URL", "http://127.0.0.1:8001")
-API_TIMEOUT = 15
-CSRF_TRUSTED_ORIGINS = ["https://*.vercel.app", "https://*.onrender.com"]
+API_URL = os.environ.get("API_URL", "").strip().rstrip("/")
+if not API_URL:
+    if IS_VERCEL:
+        raise ImproperlyConfigured(
+            "Falta API_URL. Configura la URL de FastAPI en Vercel."
+        )
+    API_URL = "http://127.0.0.1:8001"
+API_TIMEOUT = 45
+FASTAPI_TIMEOUT = API_TIMEOUT
+CSRF_TRUSTED_ORIGINS = ["https://*.vercel.app"]
 LOGIN_URL = "/ingresar/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
@@ -150,6 +156,18 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
 WHITENOISE_USE_FINDERS = True
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if DEBUG
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        ),
+    },
+}
 
 
 # Email

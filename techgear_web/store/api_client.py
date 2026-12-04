@@ -29,5 +29,7 @@ def call_fastapi(method, path, *, payload=None, access_token=None, params=None):
             return response
     except SessionExpired:
         raise
+    except httpx.TimeoutException as error:
+        raise FastAPIUnavailable("FastAPI tardó demasiado en responder.") from error
     except httpx.RequestError as error:
-        raise FastAPIUnavailable from error
+        raise FastAPIUnavailable("No se pudo conectar con FastAPI.") from error
