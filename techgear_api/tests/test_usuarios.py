@@ -174,6 +174,26 @@ class UserAuthEndpointTests(unittest.TestCase):
             "El correo o la contraseña no son correctos",
         )
 
+    def test_login_without_hashed_password_returns_401_without_server_error(self):
+        user_id = ObjectId()
+        db_manager.db.users.documents[user_id] = {
+            "_id": user_id,
+            "username": "usuario-antiguo",
+            "correo": "antiguo@example.com",
+            "rol": "cliente",
+        }
+
+        response = self.client.post(
+            "/usuarios/login",
+            json={
+                "correo": "antiguo@example.com",
+                "password": "una-clave-cualquiera",
+            },
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("contraseña", response.json()["detail"].lower())
+
     def test_me_returns_current_user_and_rejects_expired_token(self):
         user_id = ObjectId()
         db_manager.db.users.documents[user_id] = {

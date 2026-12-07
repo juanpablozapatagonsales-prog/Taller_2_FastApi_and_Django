@@ -62,25 +62,69 @@ async def registrar_usuario(user: UserCreate):
 @router.post("/login", response_model=UserLoginResponse)
 async def iniciar_sesion(user: UserLogin):
     correo = str(user.correo).strip().lower()
-    existente = await db_manager.db.users.find_one({"correo": correo})
-    if existente is None:
-        existente = await db_manager.db.users.find_one({"email": correo})
-    if not existente or not pwd_context.verify(
-        user.password,
-        existente["hashed_password"],
-    ):
+    try:
+        existente = await db_manager.db.users.find_one({"correo": correo})
+        if existente is None:
+            existente = await db_manager.db.users.find_one({"email": correo})
+    except Exception as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No se pudo consultar la información de usuarios",
+        ) from error
+
+    if not existente:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="El correo o la contraseña no son correctos",
         )
 
-    if "rol" not in existente:
-        existente["rol"] = "cliente"
-    if "correo" not in existente:
-        existente["correo"] = existente["email"]
+    hashed_password = existente.get("hashed_password")
+    username = existente.get("username")
+    correo_usuario = existente.get("correo", existente.get("email"))
+    rol = existente.get("rol", "cliente")
 
+    if not isinstance(hashed_password, str) or not hashed_password:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La cuenta no tiene una contraseña válida configurada",
+        )
+    if not isinstance(username, str) or not username.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La cuenta no tiene un nombre de usuario válido",
+        )
+    if not isinstance(correo_usuario, str) or not correo_usuario.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La cuenta no tiene un correo válido",
+        )
+    if rol not in {"cliente", "admin"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La cuenta tiene un rol no válido",
+        )
+
+    try:
+        contrasena_valida = pwd_context.verify(user.password, hashed_password)
+    except (ValueError, TypeError):
+        contrasena_valida = False
+    if not contrasena_valida:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="El correo o la contraseña no son correctos",
+        )
+
+    existente["username"] = username
+    existente["correo"] = correo_usuario.strip().lower()
+    existente["rol"] = rol
+    usuario_normalizado = {
+        "_id": existente["_id"],
+        "username": username,
+        "correo": correo_usuario.strip().lower(),
+        "rol": rol,
+    }
     return {
-        **serializar_usuario(existente),
+        **serializar_usuario(usuario_normalizado),
         "access_token": create_access_token(existente),
         "token_type": "bearer",
     }

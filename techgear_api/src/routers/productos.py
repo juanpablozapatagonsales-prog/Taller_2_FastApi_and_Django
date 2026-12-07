@@ -24,7 +24,7 @@ def serializar_producto(documento: dict) -> dict:
         "nombre": documento["nombre"],
         "descripcion": documento["descripcion"],
         "precio": documento["precio"],
-        "unidades": documento.get("unidades", documento.get("stock", 0)),
+        "unidades": documento["unidades"] if "unidades" in documento else documento.get("stock", 0),
         "activo": documento.get("activo", True),
         "imagen": documento.get("imagen"),
     }
@@ -32,7 +32,13 @@ def serializar_producto(documento: dict) -> dict:
 
 @router.get("/", response_model=list[Producto])
 async def listar_productos():
-    documentos = await db_manager.db.productos.find({}).to_list(length=None)
+    try:
+        documentos = await db_manager.db.productos.find({}).to_list(length=None)
+    except Exception as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No se pudo consultar el catálogo de productos",
+        ) from error
     return [serializar_producto(documento) for documento in documentos]
 
 
