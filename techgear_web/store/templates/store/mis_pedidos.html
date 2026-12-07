@@ -1,0 +1,59 @@
+{% extends "store/base.html" %}
+
+{% block title %}Mis pedidos | TechGear{% endblock %}
+{% block description %}Consulta los pedidos realizados por tu cuenta de cliente.{% endblock %}
+
+{% block content %}
+<section aria-labelledby="pedidos-heading">
+  <div class="mb-4">
+    <h1 id="pedidos-heading" class="display-6 fw-bold">Mis pedidos</h1>
+    <p class="lead text-body-secondary">Revisa el detalle de tus compras.</p>
+  </div>
+
+  {% if pedidos %}
+  <div class="d-flex flex-column gap-4">
+    {% for pedido in pedidos %}
+    <article class="card shadow-sm">
+      <div class="card-body">
+        <div class="d-flex flex-column flex-sm-row justify-content-between gap-2 mb-3">
+          <h2 class="h5 mb-0">Pedido {{ pedido.estado|default:"pendiente"|title }}</h2>
+          {% if pedido.fecha %}
+          <time class="text-body-secondary">{{ pedido.fecha }}</time>
+          {% endif %}
+        </div>
+
+        <div class="table-responsive">
+          <table class="table align-middle mb-3">
+            <thead>
+              <tr>
+                <th scope="col">Producto</th>
+                <th scope="col">Cantidad</th>
+                <th scope="col">Precio unitario</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for producto in pedido.productos %}
+              <tr>
+                <td>{{ producto.nombre }}</td>
+                <td>{{ producto.cantidad }}</td>
+                <td>${{ producto.precio_unitario|floatformat:"-2" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <p class="mb-0 text-end fs-5">
+          <strong>Total: ${{ pedido.total|floatformat:"-2" }}</strong>
+        </p>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert alert-secondary">
+    Aún no tienes pedidos registrados.
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

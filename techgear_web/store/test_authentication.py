@@ -6,7 +6,7 @@ from django.conf import settings
 from django.test import TestCase, override_settings
 
 from .api_client import FastAPIUnavailable, SessionExpired, call_fastapi
-from .services import listar_productos
+from .services import listar_pedidos, listar_productos
 
 
 def set_session(client, values):
@@ -123,6 +123,83 @@ class CustomerAuthenticationTests(TestCase):
         self.assertContains(response, 'minlength="8"')
         self.assertContains(response, 'name="correo"')
 
+    @patch("techgear_web.store.views.listar_pedidos")
+    def test_mis_pedidos_route_shows_customer_orders(self, listar):
+        set_session(
+            self.client,
+            {
+                "access_token": "cliente-jwt",
+                "id": "0123456789abcdef01234567",
+                "username": "cliente",
+                "correo": "cliente@example.com",
+                "rol": "cliente",
+            },
+        )
+        listar.return_value = [
+            {
+                "usuario_id": "0123456789abcdef01234567",
+                "productos": [
+                    {
+                        "producto_id": "1123456789abcdef01234567",
+                        "cantidad": 2,
+                        "nombre": "Teclado",
+                        "precio_unitario": 120000,
+                    }
+                ],
+                "total": 240000,
+                "estado": "pendiente",
+                "fecha": "2026-12-07T12:00:00Z",
+            }
+        ]
+
+        response = self.client.get("/mis-pedidos/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Mis pedidos")
+        self.assertContains(response, "Teclado")
+        self.assertContains(response, "Pendiente")
+        self.assertContains(response, "240000")
+        listar.assert_called_once_with(access_token="cliente-jwt")
+
+    @patch("techgear_web.store.views.listar_pedidos")
+    def test_mis_pedidos_route_requires_customer_login(self, listar):
+        anonymous = self.client.get("/mis-pedidos/")
+        self.assertEqual(anonymous.status_code, 302)
+        self.assertIn("/ingresar/", anonymous["Location"])
+        listar.assert_not_called()
+
+        set_session(
+            self.client,
+            {
+                "access_token": "admin-jwt",
+                "id": "0123456789abcdef01234568",
+                "username": "admin",
+                "correo": "admin@example.com",
+                "rol": "admin",
+            },
+        )
+        response = self.client.get("/mis-pedidos/", follow=True)
+        self.assertRedirects(response, "/dashboard/")
+        listar.assert_not_called()
+
+    @patch("techgear_web.store.services.requests.request")
+    def test_order_service_sends_bearer_token(self, pedir):
+        response = Mock()
+        response.status_code = 200
+        response.ok = True
+        response.json.return_value = []
+        pedir.return_value = response
+
+        self.assertEqual(listar_pedidos("jwt-cliente"), [])
+        self.assertEqual(
+            pedir.call_args.args,
+            ("GET", "http://localhost:8001/pedidos/"),
+        )
+        self.assertEqual(
+            pedir.call_args.kwargs["headers"],
+            {"Authorization": "Bearer jwt-cliente"},
+        )
+
     def test_logout_is_post_only_and_flushes_the_session(self):
         set_session(
             self.client,
@@ -203,13 +280,11 @@ class AdministratorAccessTests(TestCase):
                 "rol": "cliente",
             },
         )
-        customer = self.client.get("/dashboard/", follow=True)
+        customer = self.client.get("/dashboard/")
 
-        self.assertContains(
-            customer,
-            "No tienes permiso para entrar como administrador.",
-        )
-        listar.assert_called_once_with()
+        self.assertEqual(customer.status_code, 302)
+        self.assertIn("/ingresar/", customer["Location"])
+        listar.assert_not_called()
 
     @patch("techgear_web.store.views.listar_productos", side_effect=SessionExpired)
     def test_expired_api_token_flushes_session_and_redirects_to_login(self, listar):

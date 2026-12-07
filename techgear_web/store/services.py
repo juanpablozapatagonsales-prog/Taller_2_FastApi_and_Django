@@ -129,3 +129,14 @@ def crear_pedido(producto_id, cantidad, access_token=None):
     if not isinstance(pedido, dict):
         raise ErrorAPI("FastAPI devolvió un pedido inválido.")
     return pedido
+
+
+def listar_pedidos(access_token=None):
+    pedidos = _pedir_api(
+        "GET",
+        "/pedidos/",
+        access_token=access_token,
+    )
+    if not isinstance(pedidos, list):
+        raise ErrorAPI("FastAPI devolvió una lista de pedidos inválida.")
+    return pedidos

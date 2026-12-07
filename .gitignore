@@ -8,4 +8,5 @@ staticfiles/
 db.sqlite3
 .vercel
 .env*
+!.env.example
 .vercel/

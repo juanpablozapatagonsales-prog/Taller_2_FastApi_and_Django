@@ -1,9 +1,14 @@
 {
-  "services": {
-    "django": {
-      "root": "./",
-      "entrypoint": "techgear_web/wsgi.py"
+  "builds": [
+    {
+      "src": "techgear_web/wsgi.py",
+      "use": "@vercel/python"
     }
-  },
-  "rewrites": [{ "source": "/(.*)", "destination": { "service": "django" } }]
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "techgear_web/wsgi.py"
+    }
+  ]
 }

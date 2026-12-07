@@ -31,6 +31,7 @@ from techgear_web.store.views import (
     home_view,
     load_gamer_products,
     logout_view,
+    mis_pedidos,
     new_product,
     products_view,
     purchase_product,
@@ -59,6 +60,7 @@ urlpatterns = [
     path("registro/", client_signup, name="client-signup"),
     path("salir/", logout_view, name="logout"),
     path("productos/", products_view, name="catalog-products"),
+    path("mis-pedidos/", mis_pedidos, name="mis-pedidos"),
     path(
         "productos/<str:producto_id>/comprar/",
         purchase_product,

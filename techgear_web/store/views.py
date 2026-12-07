@@ -23,6 +23,7 @@ from .services import (
     eliminar_producto,
     iniciar_sesion,
     listar_productos,
+    listar_pedidos,
     obtener_producto,
     registrar_usuario,
 )
@@ -303,6 +304,31 @@ def admin_dashboard(request):
     return render(request, "store/dashboard.html", {"productos": productos})
 
 
+@login_requerido
+@require_GET
+def mis_pedidos(request):
+    if request.session.get("rol") != "cliente":
+        messages.error(
+            request,
+            "Esta página es solo para clientes.",
+        )
+        if request.session.get("rol") == "admin":
+            return redirect("admin-dashboard")
+        return redirect("client-login")
+
+    try:
+        pedidos = listar_pedidos(access_token=_token(request))
+    except ErrorAPI as error:
+        messages.error(request, str(error))
+        pedidos = []
+
+    return render(
+        request,
+        "store/mis_pedidos.html",
+        {"pedidos": pedidos},
+    )
+
+
 @admin_requerido
 @require_POST
 def load_gamer_products(request):
@@ -497,4 +523,4 @@ def purchase_product(request, producto_id):
         request,
         f"Pedido creado correctamente. Total: ${pedido['total']:.2f}.",
     )
-    return redirect("catalog-products")
+    return redirect("mis-pedidos")

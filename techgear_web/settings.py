@@ -49,7 +49,7 @@ if not API_URL:
         raise ImproperlyConfigured(
             "Falta API_URL. Configura la URL de FastAPI en Vercel."
         )
-    API_URL = "http://127.0.0.1:8001"
+    API_URL = "http://localhost:8001"
 API_TIMEOUT = 45
 FASTAPI_TIMEOUT = API_TIMEOUT
 CSRF_TRUSTED_ORIGINS = ["https://*.vercel.app"]

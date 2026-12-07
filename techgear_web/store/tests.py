@@ -46,7 +46,7 @@ class ProductServiceTests(TestCase):
         self.assertEqual(listar_productos(), [self.product])
         self.assertEqual(
             pedir.call_args.args,
-            ("GET", "http://127.0.0.1:8001/productos/"),
+            ("GET", "http://localhost:8001/productos/"),
         )
         self.assertEqual(pedir.call_args.kwargs["timeout"], 45)
         self.assertEqual(pedir.call_args.kwargs["headers"], {})
@@ -451,7 +451,7 @@ class ProductPurchaseTests(TestCase):
             {"cantidad": "2", "usuario_id": "usuario-ajeno"},
         )
 
-        self.assertRedirects(response, "/productos/", fetch_redirect_response=False)
+        self.assertRedirects(response, "/mis-pedidos/", fetch_redirect_response=False)
         crear_pedido.assert_called_once_with(
             self.product_id,
             2,
