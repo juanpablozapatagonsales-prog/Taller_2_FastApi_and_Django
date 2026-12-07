@@ -8,6 +8,10 @@ usuarios, productos y pedidos; **MongoDB Atlas** guarda esos datos.
 > cookie firmada para simplificar el taller: su contenido no está cifrado. No
 > copies esta decisión a una aplicación real sin revisar sus requisitos de
 > seguridad.
+URL:
+> backend: <https://taller-2-fastapi-and-django.onrender.com>
+> frontend: <api-ten-theta-53.vercel.app>
+
 
 ## 📑 Contenido
 
