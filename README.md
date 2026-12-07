@@ -254,6 +254,8 @@ proyecto Vercel Services:
 - El rewrite público actual envía las peticiones a Django. Por eso `/docs` y las
   rutas directas de la API **no están publicadas** en esta configuración. La
   documentación `/docs` sí está disponible al ejecutar FastAPI localmente.
+- En Vercel, Django sirve los estáticos con WhiteNoise desde los directorios de
+  las aplicaciones; no se necesita un manifiesto de `collectstatic`.
 
 Configura estas variables en el proyecto Vercel:
 
